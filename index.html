@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>موقع الحاسبة السحابية - Firebase</title>
+    <style>
+        :root { 
+            --primary: #6366f1; 
+            --primary-hover: #4f46e5;
+            --bg: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); 
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { 
+            background: var(--bg); 
+            min-height: 100vh; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            padding: 20px; 
+            color: #1f2937; 
+            overflow-x: hidden;
+        }
+        .container { display: flex; gap: 25px; flex-wrap: wrap; justify-content: center; width: 100%; max-width: 850px; }
+        .card { background: white; padding: 35px; border-radius: 16px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); width: 380px; }
+        h2 { text-align: center; margin-bottom: 25px; color: #1e293b; font-size: 22px; }
+        input.auth-input { width: 100%; padding: 14px; margin: 12px 0; border: 2px solid #e2e8f0; border-radius: 8px; text-align: right; font-size: 15px; outline: none; transition: 0.3s; }
+        input.auth-input:focus { border-color: var(--primary); }
+        button { padding: 14px; background: var(--primary); color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer; transition: 0.2s; }
+        button:hover { background: var(--primary-hover); }
+        .btn-register { background: #10b981; width: 100%; }
+        .btn-register:hover { background: #059669; }
+        .btn-login { width: 100%; }
+        
+        /* 🧮 واجهة لوحة تحكم الحاسبة */
+        .dashboard { background: white; width: 100%; max-width: 450px; border-radius: 24px; padding: 30px; box-shadow: 0 25px 50px rgba(0,0,0,0.4); display: none; }
+        .dash-header { border-bottom: 2px solid #f1f5f9; padding-bottom: 15px; margin-bottom: 20px; text-align: center; }
+        .dash-header h2 { color: #0f172a; font-size: 20px; margin-bottom: 5px; }
+        .dash-header p { color: #64748b; font-size: 14px; }
+        
+        /* أزرار التحكم العلوية */
+        .top-actions { display: flex; justify-content: space-between; margin-bottom: 20px; gap: 10px; }
+        .nav-btn { padding: 10px 15px; font-size: 14px; border-radius: 8px; display: flex; align-items: center; gap: 5px; }
+        .members-toggle-btn { background: #0284c7; }
+        .members-toggle-btn:hover { background: #0369a1; }
+        .logout-btn { background: #ef4444; }
+        .logout-btn:hover { background: #dc2626; }
+
+        /* جسم الحاسبة المتطورة */
+        .calculator { background: #1e293b; border-radius: 16px; padding: 20px; box-shadow: inset 0 4px 10px rgba(0,0,0,0.5); }
+        .calc-screen { width: 100%; height: 70px; background: #0f172a; border: none; border-radius: 10px; margin-bottom: 20px; color: #10b981; font-size: 28px; text-align: left; padding: 0 15px; font-family: monospace; direction: ltr; outline: none; }
+        .calc-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        .calc-btn { padding: 18px; font-size: 20px; background: #334155; color: white; border-radius: 10px; font-weight: bold; transition: 0.1s; }
+        .calc-btn:hover { background: #475569; }
+        .calc-btn.operator { background: #f59e0b; color: #0f172a; }
+        .calc-btn.operator:hover { background: #d97706; }
+        .calc-btn.clear { background: #ef4444; }
+        .calc-btn.clear:hover { background: #b91c1c; }
+        .calc-btn.equal { grid-column: span 2; background: #10b981; }
+        .calc-btn.equal:hover { background: #059669; }
+        
+        /* 👥 القائمة الجانبية للأعضاء */
+        .sidebar { position: fixed; top: 0; right: -350px; width: 320px; height: 100vh; background: white; box-shadow: -10px 0 30px rgba(0,0,0,0.2); transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1); z-index: 1000; padding: 30px 20px; display: flex; flex-direction: column; }
+        .sidebar.open { right: 0; }
+        .sidebar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 15px; }
+        .sidebar-close { background: #64748b; padding: 6px 12px; font-size: 12px; }
+        .members-list { list-style: none; overflow-y: auto; flex-grow: 1; }
+        .members-list li { background: #f1f5f9; padding: 12px; margin-bottom: 10px; border-radius: 8px; border-right: 4px solid var(--primary); font-size: 15px; display: flex; flex-direction: column; gap: 4px; }
+        .time-stamp { color: #94a3b8; font-size: 11px; }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="authContainer">
+        <div class="card">
+            <h2>إنشاء حساب جديد ☁️</h2>
+            <form id="registerForm">
+                <input type="text" id="regUser" class="auth-input" placeholder="اسم المستخدم الجديد" required>
+                <input type="password" id="regPass" class="auth-input" placeholder="كلمة المرور" required>
+                <button type="submit" class="btn-register">حفظ في قاعدة البيانات</button>
+            </form>
+        </div>
+        <div class="card">
+            <h2>تسجيل الدخول</h2>
+            <form id="loginForm">
+                <input type="text" id="logUser" class="auth-input" placeholder="اسم المستخدم" required>
+                <input type="password" id="logPass" class="auth-input" placeholder="كلمة المرور" required>
+                <button type="submit" class="btn-login">دخول اللوحة</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="dashboard" id="dashboardContainer">
+        <div class="dash-header">
+            <h2>أهلاً بك في موقع الحاسبة 🧮</h2>
+            <p>مرحباً، <span id="currentUserName">المستخدم</span></p>
+        </div>
+
+        <div class="top-actions">
+            <button class="nav-btn members-toggle-btn" id="openSidebarBtn">👥 عرض قائمة الأعضاء</button>
+            <button class="nav-btn logout-btn" id="logoutBtn">خروج</button>
+        </div>
+
+        <div class="calculator">
+            <input type="text" class="calc-screen" id="calcScreen" value="0" readonly>
+            <div class="calc-buttons">
+                <button class="calc-btn clear" data-action="clear">C</button>
+                <button class="calc-btn operator" data-action="append" data-val="/">/</button>
+                <button class="calc-btn operator" data-action="append" data-val="*">*</button>
+                <button class="calc-btn operator" data-action="append" data-val="-">-</button>
+                
+                <button class="calc-btn" data-action="append" data-val="7">7</button>
+                <button class="calc-btn" data-action="append" data-val="8">8</button>
+                <button class="calc-btn" data-action="append" data-val="9">9</button>
+                <button class="calc-btn operator" data-action="append" data-val="+">+</button>
+                
+                <button class="calc-btn" data-action="append" data-val="4">4</button>
+                <button class="calc-btn" data-action="append" data-val="5">5</button>
+                <button class="calc-btn" data-action="append" data-val="6">6</button>
+                <button class="calc-btn" data-action="append" data-val=".">.</button>
+                
+                <button class="calc-btn" data-action="append" data-val="1">1</button>
+                <button class="calc-btn" data-action="append" data-val="2">2</button>
+                <button class="calc-btn" data-action="append" data-val="3">3</button>
+                
+                <button class="calc-btn" data-action="append" data-val="0">0</button>
+                <button class="calc-btn equal" data-action="calculate">=</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h3>👥 الحسابات المسجلة حياً:</h3>
+            <button class="sidebar-close" id="closeSidebarBtn">إغلاق ✕</button>
+        </div>
+        <ul class="members-list" id="membersList">
+            </ul>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // 🔑 إعدادات Firebase الحقيقية
+        const firebaseConfig = {
+            apiKey: "AIzaSyC08D8BIPgBwlxgUQt4cu7vPld_W47HeKo",
+            authDomain: "my-members-app-3a0b5.firebaseapp.com",
+            projectId: "my-members-app-3a0b5",
+            storageBucket: "my-members-app-3a0b5.firebasestorage.app",
+            messagingSenderId: "422992377907",
+            appId: "1:422992377907:web:8fb06874ccf50bc4c24b46",
+            measurementId: "G-C4W5QNSEDM"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const authContainer = document.getElementById('authContainer');
+        const dashboardContainer = document.getElementById('dashboardContainer');
+        const currentUserName = document.getElementById('currentUserName');
+        const membersList = document.getElementById('membersList');
+        const sidebar = document.getElementById('sidebar');
+
+        const checkSession = () => {
+            const savedUser = localStorage.getItem('activeUser');
+            if (savedUser) {
+                showDashboard(savedUser);
+            }
+        };
+
+        async function showDashboard(username) {
+            authContainer.classList.add('hidden');
+            dashboardContainer.style.display = 'block';
+            currentUserName.innerText = username + " 👋";
+            loadMembers(); // جلب قائمة الأعضاء وتجهيزها في الخلفية داخل القائمة الجانبية
+        }
+
+        // جلب قائمة الأعضاء من Firestore
+        async function loadMembers() {
+            membersList.innerHTML = '<li>جاري تحميل السحابة...</li>';
+            try {
+                const querySnapshot = await getDocs(collection(db, "users"));
+                membersList.innerHTML = '';
+                
+                if (querySnapshot.empty) {
+                    membersList.innerHTML = '<li>لا يوجد أعضاء بعد.</li>';
+                    return;
+                }
+
+                querySnapshot.forEach((doc) => {
+                    const data = doc.data();
+                    const li = document.createElement('li');
+                    li.innerHTML = `
+                        <strong>👤 ${data.username}</strong>
+                        <span class="time-stamp">📅 ${data.createdAt || 'تاريخ غير محدد'}</span>
+                    `;
+                    membersList.appendChild(li);
+                });
+            } catch (error) {
+                membersList.innerHTML = '<li>خطأ في تحميل البيانات</li>';
+            }
+        }
+
+        // حدث إنشاء حساب
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('regUser').value.trim();
+            const password = document.getElementById('regPass').value;
+
+            try {
+                const usersRef = collection(db, "users");
+                const q = query(usersRef, where("username", "==", username));
+                const querySnapshot = await getDocs(q);
+
+                if (!querySnapshot.empty) {
+                    alert("❌ هذا الاسم مسجل مسبقاً!");
+                    return;
+                }
+
+                await addDoc(usersRef, {
+                    username: username,
+                    password: password,
+                    createdAt: new Date().toLocaleString('ar-EG')
+                });
+
+                alert("🎉 تم حفظ حسابك في سحابة Firestore! يمكنك الدخول الآن.");
+                document.getElementById('registerForm').reset();
+                if(dashboardContainer.style.display === 'block') loadMembers();
+            } catch (error) {
+                alert("حدث خطأ أثناء التسجيل: " + error.message);
+            }
+        });
+
+        // حدث تسجيل الدخول
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('logUser').value.trim();
+            const password = document.getElementById('logPass').value;
+
+            try {
+                const usersRef = collection(db, "users");
+                const q = query(usersRef, where("username", "==", username), where("password", "==", password));
+                const querySnapshot = await getDocs(q);
+
+                if (!querySnapshot.empty) {
+                    localStorage.setItem('activeUser', username);
+                    showDashboard(username);
+                } else {
+                    alert("❌ خطأ في الاسم أو كلمة المرور!");
+                }
+            } catch (error) {
+                alert("خطأ أثناء الاتصال بالسحابة: " + error.message);
+            }
+        });
+
+        // التحكم بالقائمة الجانبية
+        document.getElementById('openSidebarBtn').addEventListener('click', () => {
+            sidebar.classList.add('open');
+            loadMembers(); // تحديث القائمة عند فتحها
+        });
+        document.getElementById('closeSidebarBtn').addEventListener('click', () => sidebar.classList.remove('open'));
+
+        // خروج
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            localStorage.removeItem('activeUser');
+            sidebar.classList.remove('open');
+            dashboardContainer.style.display = 'none';
+            authContainer.classList.remove('hidden');
+            document.getElementById('loginForm').reset();
+        });
+
+        // 🧮 منطق برمجية الحاسبة الذكي
+        const calcScreen = document.getElementById('calcScreen');
+        let currentExpression = "";
+
+        document.querySelectorAll('.calc-btn').forEach(button => {
+            button.addEventListener('click', () => {
+                const action = button.getAttribute('data-action');
+                const val = button.getAttribute('data-val');
+
+                if (action === 'clear') {
+                    currentExpression = "";
+                    calcScreen.value = "0";
+                } else if (action === 'append') {
+                    // لمنع تكرار الصفر في البداية بشكل خاطئ
+                    if (calcScreen.value === "0" && !isNaN(val)) {
+                        currentExpression = val;
+                    } else {
+                        currentExpression += val;
+                    }
+                    calcScreen.value = currentExpression;
+                } else if (action === 'calculate') {
+                    try {
+                        // معالجة الحساب بشكل آمن ومباشر
+                        if (currentExpression.trim() === "") return;
+                        const result = Function(`"use strict"; return (${currentExpression})`)();
+                        calcScreen.value = result;
+                        currentExpression = result.toString();
+                    } catch (error) {
+                        calcScreen.value = "Error";
+                        currentExpression = "";
+                    }
+                }
+            });
+        });
+
+        checkSession();
+    </script>
+</body>
+</html>
