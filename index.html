@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>موقع الحاسبة السحابية - Firebase</title>
+    <title>موقع الحاسبة - تخزين محلي</title>
     <style>
         :root { 
             --primary: #6366f1; 
@@ -75,11 +75,11 @@
 
     <div class="container" id="authContainer">
         <div class="card">
-            <h2>إنشاء حساب جديد ☁️</h2>
+            <h2>إنشاء حساب جديد 💾</h2>
             <form id="registerForm">
                 <input type="text" id="regUser" class="auth-input" placeholder="اسم المستخدم الجديد" required>
                 <input type="password" id="regPass" class="auth-input" placeholder="كلمة المرور" required>
-                <button type="submit" class="btn-register">حفظ في قاعدة البيانات</button>
+                <button type="submit" class="btn-register">حفظ محلياً</button>
             </form>
         </div>
         <div class="card">
@@ -133,30 +133,15 @@
 
     <div class="sidebar" id="sidebar">
         <div class="sidebar-header">
-            <h3>👥 الحسابات المسجلة حياً:</h3>
+            <h3>👥 الحسابات المسجلة محلياً:</h3>
             <button class="sidebar-close" id="closeSidebarBtn">إغلاق ✕</button>
         </div>
-        <ul class="members-list" id="membersList">
-            </ul>
+        <ul class="members-list" id="membersList"></ul>
     </div>
 
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-
-        // 🔑 إعدادات Firebase الحقيقية
-        const firebaseConfig = {
-            apiKey: "AIzaSyC08D8BIPgBwlxgUQt4cu7vPld_W47HeKo",
-            authDomain: "my-members-app-3a0b5.firebaseapp.com",
-            projectId: "my-members-app-3a0b5",
-            storageBucket: "my-members-app-3a0b5.firebasestorage.app",
-            messagingSenderId: "422992377907",
-            appId: "1:422992377907:web:8fb06874ccf50bc4c24b46",
-            measurementId: "G-C4W5QNSEDM"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
+    <script>
+        const USERS_KEY = 'local_calc_users_v1';
+        const ACTIVE_USER_KEY = 'activeUser';
 
         const authContainer = document.getElementById('authContainer');
         const dashboardContainer = document.getElementById('dashboardContainer');
@@ -164,108 +149,116 @@
         const membersList = document.getElementById('membersList');
         const sidebar = document.getElementById('sidebar');
 
-        const checkSession = () => {
-            const savedUser = localStorage.getItem('activeUser');
+        function getUsers() {
+            try {
+                const raw = localStorage.getItem(USERS_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveUsers(users) {
+            localStorage.setItem(USERS_KEY, JSON.stringify(users));
+        }
+
+        function checkSession() {
+            const savedUser = localStorage.getItem(ACTIVE_USER_KEY);
             if (savedUser) {
                 showDashboard(savedUser);
             }
-        };
+        }
 
-        async function showDashboard(username) {
+        function showDashboard(username) {
             authContainer.classList.add('hidden');
             dashboardContainer.style.display = 'block';
             currentUserName.innerText = username + " 👋";
-            loadMembers(); // جلب قائمة الأعضاء وتجهيزها في الخلفية داخل القائمة الجانبية
+            loadMembers();
         }
 
-        // جلب قائمة الأعضاء من Firestore
-        async function loadMembers() {
-            membersList.innerHTML = '<li>جاري تحميل السحابة...</li>';
-            try {
-                const querySnapshot = await getDocs(collection(db, "users"));
-                membersList.innerHTML = '';
-                
-                if (querySnapshot.empty) {
-                    membersList.innerHTML = '<li>لا يوجد أعضاء بعد.</li>';
-                    return;
-                }
+        function loadMembers() {
+            const users = getUsers();
+            membersList.innerHTML = '';
 
-                querySnapshot.forEach((doc) => {
-                    const data = doc.data();
-                    const li = document.createElement('li');
-                    li.innerHTML = `
-                        <strong>👤 ${data.username}</strong>
-                        <span class="time-stamp">📅 ${data.createdAt || 'تاريخ غير محدد'}</span>
-                    `;
-                    membersList.appendChild(li);
-                });
-            } catch (error) {
-                membersList.innerHTML = '<li>خطأ في تحميل البيانات</li>';
+            if (users.length === 0) {
+                membersList.innerHTML = '<li>لا يوجد أعضاء بعد.</li>';
+                return;
             }
+
+            users.forEach((data) => {
+                const li = document.createElement('li');
+                const nameEl = document.createElement('strong');
+                nameEl.textContent = '👤 ' + data.username;
+
+                const timeEl = document.createElement('span');
+                timeEl.className = 'time-stamp';
+                timeEl.textContent = '📅 ' + (data.createdAt || 'تاريخ غير محدد');
+
+                li.appendChild(nameEl);
+                li.appendChild(timeEl);
+                membersList.appendChild(li);
+            });
         }
 
-        // حدث إنشاء حساب
-        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        // حدث إنشاء حساب محلي
+        document.getElementById('registerForm').addEventListener('submit', (e) => {
             e.preventDefault();
             const username = document.getElementById('regUser').value.trim();
             const password = document.getElementById('regPass').value;
 
-            try {
-                const usersRef = collection(db, "users");
-                const q = query(usersRef, where("username", "==", username));
-                const querySnapshot = await getDocs(q);
+            if (!username || !password) return;
 
-                if (!querySnapshot.empty) {
-                    alert("❌ هذا الاسم مسجل مسبقاً!");
-                    return;
-                }
+            const users = getUsers();
+            const exists = users.some(u => u.username === username);
 
-                await addDoc(usersRef, {
-                    username: username,
-                    password: password,
-                    createdAt: new Date().toLocaleString('ar-EG')
-                });
+            if (exists) {
+                alert("❌ هذا الاسم مسجل مسبقاً!");
+                return;
+            }
 
-                alert("🎉 تم حفظ حسابك في سحابة Firestore! يمكنك الدخول الآن.");
-                document.getElementById('registerForm').reset();
-                if(dashboardContainer.style.display === 'block') loadMembers();
-            } catch (error) {
-                alert("حدث خطأ أثناء التسجيل: " + error.message);
+            users.push({
+                username: username,
+                password: password,
+                createdAt: new Date().toLocaleString('ar-EG')
+            });
+
+            saveUsers(users);
+            alert("🎉 تم حفظ حسابك محلياً بنجاح! يمكنك الدخول الآن.");
+            document.getElementById('registerForm').reset();
+
+            if (dashboardContainer.style.display === 'block') {
+                loadMembers();
             }
         });
 
-        // حدث تسجيل الدخول
-        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        // حدث تسجيل الدخول المحلي
+        document.getElementById('loginForm').addEventListener('submit', (e) => {
             e.preventDefault();
             const username = document.getElementById('logUser').value.trim();
             const password = document.getElementById('logPass').value;
 
-            try {
-                const usersRef = collection(db, "users");
-                const q = query(usersRef, where("username", "==", username), where("password", "==", password));
-                const querySnapshot = await getDocs(q);
+            const users = getUsers();
+            const matched = users.find(u => u.username === username && u.password === password);
 
-                if (!querySnapshot.empty) {
-                    localStorage.setItem('activeUser', username);
-                    showDashboard(username);
-                } else {
-                    alert("❌ خطأ في الاسم أو كلمة المرور!");
-                }
-            } catch (error) {
-                alert("خطأ أثناء الاتصال بالسحابة: " + error.message);
+            if (matched) {
+                localStorage.setItem(ACTIVE_USER_KEY, username);
+                showDashboard(username);
+            } else {
+                alert("❌ خطأ في الاسم أو كلمة المرور!");
             }
         });
 
         // التحكم بالقائمة الجانبية
         document.getElementById('openSidebarBtn').addEventListener('click', () => {
             sidebar.classList.add('open');
-            loadMembers(); // تحديث القائمة عند فتحها
+            loadMembers();
         });
         document.getElementById('closeSidebarBtn').addEventListener('click', () => sidebar.classList.remove('open'));
 
         // خروج
         document.getElementById('logoutBtn').addEventListener('click', () => {
-            localStorage.removeItem('activeUser');
+            localStorage.removeItem(ACTIVE_USER_KEY);
             sidebar.classList.remove('open');
             dashboardContainer.style.display = 'none';
             authContainer.classList.remove('hidden');
@@ -285,7 +278,6 @@
                     currentExpression = "";
                     calcScreen.value = "0";
                 } else if (action === 'append') {
-                    // لمنع تكرار الصفر في البداية بشكل خاطئ
                     if (calcScreen.value === "0" && !isNaN(val)) {
                         currentExpression = val;
                     } else {
@@ -294,8 +286,10 @@
                     calcScreen.value = currentExpression;
                 } else if (action === 'calculate') {
                     try {
-                        // معالجة الحساب بشكل آمن ومباشر
                         if (currentExpression.trim() === "") return;
+                        if (!/^[0-9+\-*/.\s()]+$/.test(currentExpression)) {
+                            throw new Error("Invalid characters");
+                        }
                         const result = Function(`"use strict"; return (${currentExpression})`)();
                         calcScreen.value = result;
                         currentExpression = result.toString();
